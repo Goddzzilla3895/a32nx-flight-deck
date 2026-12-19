@@ -253,6 +253,69 @@ const CRUISE_STATE: SimState = {
   ecamPage: 'F/CTL',
 };
 
+const TAXI_OUT_STATE: SimState = {
+  ...READY_TAKEOFF,
+  parkBrake: false,
+  landLt: false,
+  noseLt: 'TAXI',
+  strobe: 'AUTO',
+  tcasMode: 'TA/RA',
+  ecamPage: 'WHEEL',
+};
+
+const LINEUP_STATE: SimState = {
+  ...READY_TAKEOFF,
+  parkBrake: false,
+  landLt: true,
+  noseLt: 'T.O',
+  strobe: 'ON',
+  tcasMode: 'TA/RA',
+  ecamPage: 'ENG',
+};
+
+const CLIMB_STATE: SimState = {
+  ...CRUISE_STATE,
+  machMode: false,
+  spdVal: 290,
+  altVal: 18000,
+  ecamPage: 'ENG',
+};
+
+const APPROACH_STATE: SimState = {
+  ...READY_TAKEOFF,
+  apuMaster: false,
+  apuStart: false,
+  apuN: 0,
+  apuBleed: false,
+  parkBrake: false,
+  gearDown: true,
+  flaps: '3',
+  autobrake: 'MED',
+  ls: true,
+  appr: true,
+  ap1: true,
+  athr: true,
+  qnhStd: false,
+  spdManaged: false,
+  spdVal: 145,
+  altVal: 2500,
+  ecamPage: 'WHEEL',
+};
+
+const SCENARIOS: {
+  label: string;
+  sim: SimState;
+  dyn: FlightDynamics;
+}[] = [
+  { label: 'Cold & Dark (Gate)', sim: COLD_DARK, dyn: { ias: 0, alt: 500, vs: 0, hdg: 270, pitch: 0, roll: 0, fob: 6400 } },
+  { label: 'Turnaround (EXT PWR)', sim: TURNAROUND, dyn: { ias: 0, alt: 500, vs: 0, hdg: 270, pitch: 0, roll: 0, fob: 6400 } },
+  { label: 'Taxi Out (Brakes Off)', sim: TAXI_OUT_STATE, dyn: { ias: 18, alt: 500, vs: 0, hdg: 270, pitch: 0, roll: 0, fob: 6350 } },
+  { label: 'Takeoff Lineup (RWY)', sim: LINEUP_STATE, dyn: { ias: 0, alt: 500, vs: 0, hdg: 270, pitch: 0, roll: 0, fob: 6300 } },
+  { label: 'Climb (FL180)', sim: CLIMB_STATE, dyn: { ias: 290, alt: 14200, vs: 2200, hdg: 270, pitch: 8, roll: 0, fob: 5900 } },
+  { label: 'Cruise (FL360)', sim: CRUISE_STATE, dyn: { ias: 250, alt: 36000, vs: 0, hdg: 270, pitch: 2, roll: 0, fob: 4800 } },
+  { label: 'ILS Approach (2500 FT)', sim: APPROACH_STATE, dyn: { ias: 145, alt: 2500, vs: -700, hdg: 270, pitch: -2.5, roll: 0, fob: 3200 } },
+];
+
 export const LiveCockpitSim: React.FC<LiveCockpitSimProps> = ({
   isFullscreen = false,
   onToggleFullscreen,
@@ -687,25 +750,21 @@ export const LiveCockpitSim: React.FC<LiveCockpitSimProps> = ({
               <ChevronDown className="w-3 h-3 text-slate-400" />
             </button>
             {openMenu === 'state' && (
-              <div className="animate-menu-in origin-top-left absolute left-0 top-10 w-44 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl p-1 z-50 space-y-0.5">
-                {[
-                  ['Cold & Dark', COLD_DARK],
-                  ['Turnaround (EXT)', TURNAROUND],
-                  ['Ready for T/O', READY_TAKEOFF],
-                  ['Cruise FL360', CRUISE_STATE],
-                ].map(([lbl, st]) => (
+              <div className="animate-menu-in origin-top-left absolute left-0 top-10 w-52 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl p-1 z-50 space-y-0.5">
+                {SCENARIOS.map((sc) => (
                   <button
-                    key={lbl as string}
+                    key={sc.label}
                     type="button"
                     onClick={() => {
                       cockpitAudio.playKorryClick();
-                      setSim(st as SimState);
-                      pushToast(`Loaded State: ${lbl}`, 'emerald');
+                      setSim(sc.sim);
+                      setDyn(sc.dyn);
+                      pushToast(`Scenario: ${sc.label}`, 'emerald');
                       setOpenMenu(null);
                     }}
                     className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-slate-200 hover:bg-emerald-500/20 hover:text-emerald-200 cursor-pointer"
                   >
-                    {lbl as string}
+                    {sc.label}
                   </button>
                 ))}
               </div>
@@ -779,8 +838,10 @@ export const LiveCockpitSim: React.FC<LiveCockpitSimProps> = ({
               pushToast('All ECAM failures cleared', 'emerald');
             }}
             onResetForDrill={(preset) => {
-              setSim(preset === 'cruise' ? CRUISE_STATE : COLD_DARK);
-              pushToast(`Drill ready (${preset === 'cruise' ? 'Cruise' : 'Cold & Dark'})`, 'sky');
+              const sc = preset === 'cruise' ? SCENARIOS[5] : SCENARIOS[0];
+              setSim(sc.sim);
+              setDyn(sc.dyn);
+              pushToast(`Drill ready (${sc.label})`, 'sky');
             }}
           />
 
