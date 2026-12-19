@@ -1,0 +1,160 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #0b111a;
+    color: #e2e8f0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Rich documentation HTML rendering */
+.doc-content p {
+  margin-bottom: 0.75rem;
+  line-height: 1.6;
+  color: #cbd5e1;
+}
+
+.doc-content ul,
+.doc-content ol {
+  margin: 0.5rem 0 0.85rem 1.25rem;
+  color: #cbd5e1;
+  line-height: 1.55;
+}
+
+.doc-content ul {
+  list-style-type: disc;
+}
+
+.doc-content ol {
+  list-style-type: decimal;
+}
+
+.doc-content li {
+  margin-bottom: 0.35rem;
+}
+
+.doc-content a {
+  color: #38bdf8;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.doc-content a:hover {
+  color: #7dd3fc;
+}
+
+.doc-content strong {
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.doc-content code {
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.25rem;
+  font-size: 0.85em;
+}
+
+.doc-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 0.875rem;
+}
+
+.doc-content th,
+.doc-content td {
+  border: 1px solid #334155;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+
+.doc-content th {
+  background: #1e293b;
+  color: #f1f5f9;
+  font-weight: 600;
+}
+
+.doc-content img {
+  border-radius: 0.5rem;
+  border: 1px solid #1e293b;
+  margin: 0.5rem 0;
+  max-width: 100%;
+  height: auto;
+}
+
+/* MkDocs Admonitions */
+.doc-content .admonition {
+  border-left: 4px solid #38bdf8;
+  background: rgba(15, 23, 42, 0.85);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  margin: 0.85rem 0;
+  border-top: 1px solid #1e293b;
+  border-right: 1px solid #1e293b;
+  border-bottom: 1px solid #1e293b;
+}
+
+.doc-content .admonition-title {
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.4rem !important;
+  color: #38bdf8 !important;
+}
+
+.doc-content .admonition.warning,
+.doc-content .admonition.caution {
+  border-left-color: #f59e0b;
+}
+
+.doc-content .admonition.warning .admonition-title,
+.doc-content .admonition.caution .admonition-title {
+  color: #fbbf24 !important;
+}
+
+.doc-content .admonition.danger {
+  border-left-color: #ef4444;
+}
+
+.doc-content .admonition.danger .admonition-title {
+  color: #f87171 !important;
+}
+
+.doc-content .admonition.tip,
+.doc-content .admonition.success {
+  border-left-color: #10b981;
+}
+
+.doc-content .admonition.tip .admonition-title,
+.doc-content .admonition.success .admonition-title {
+  color: #34d399 !important;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
