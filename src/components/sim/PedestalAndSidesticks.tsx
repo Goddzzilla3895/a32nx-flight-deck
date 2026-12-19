@@ -148,12 +148,12 @@ export const PedestalAndSidesticks: React.FC<Props> = ({
 
             <PanelBox title="ECAM CONTROL">
               <div className="grid grid-cols-4 gap-1">
-                {(['ENG', 'BLEED', 'PRESS', 'ELEC', 'HYD', 'FUEL', 'APU', 'COND', 'DOOR', 'WHEEL', 'F/CTL'] as EcamPage[]).map((pg) => (
+                {(['ENG', 'BLEED', 'PRESS', 'ELEC', 'HYD', 'FUEL', 'APU', 'COND', 'DOOR', 'WHEEL', 'F/CTL', 'STS'] as EcamPage[]).map((pg) => (
                   <button
                     key={pg}
                     type="button"
                     onClick={() => setSim((s) => ({ ...s, ecamPage: pg }))}
-                    className={`py-1 rounded font-mono text-[8px] font-bold border cursor-pointer ${
+                    className={`korry-squash py-1 rounded font-mono text-[8px] font-bold border cursor-pointer ${
                       sim.ecamPage === pg
                         ? 'bg-emerald-500/30 text-emerald-300 border-emerald-400'
                         : 'bg-black text-slate-300 border-slate-700'
@@ -162,6 +162,32 @@ export const PedestalAndSidesticks: React.FC<Props> = ({
                     {pg}
                   </button>
                 ))}
+              </div>
+              <div className="grid grid-cols-2 gap-1 mt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSim((s) => {
+                      if (!s.ecamCleared && s.activeFailures.length > 0) {
+                        return { ...s, ecamCleared: true, ecamPage: 'STS' };
+                      }
+                      if (s.ecamPage === 'STS') {
+                        return { ...s, ecamPage: 'ENG' };
+                      }
+                      return s;
+                    })
+                  }
+                  className="korry-squash py-1 rounded font-mono text-[8px] font-bold bg-[#141920] text-sky-300 border border-sky-500/50 cursor-pointer"
+                >
+                  CLR
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSim((s) => ({ ...s, ecamCleared: false }))}
+                  className="korry-squash py-1 rounded font-mono text-[8px] font-bold bg-[#141920] text-amber-300 border border-amber-500/50 cursor-pointer"
+                >
+                  RCL
+                </button>
               </div>
             </PanelBox>
           </div>

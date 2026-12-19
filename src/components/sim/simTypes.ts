@@ -4,7 +4,19 @@ import type { FlapPos, SpeedbrakePos, ThrustDetent } from '../CockpitLevers';
 export type ADIRSMode = 'OFF' | 'NAV' | 'ATT';
 export type NDMode = 'LS' | 'VOR' | 'NAV' | 'ARC' | 'PLAN';
 export type EngMode = 'CRANK' | 'NORM' | 'IGN/START';
-export type EcamPage = 'ENG' | 'BLEED' | 'PRESS' | 'ELEC' | 'HYD' | 'FUEL' | 'APU' | 'COND' | 'DOOR' | 'WHEEL' | 'F/CTL';
+export type EcamPage =
+  | 'ENG'
+  | 'BLEED'
+  | 'PRESS'
+  | 'ELEC'
+  | 'HYD'
+  | 'FUEL'
+  | 'APU'
+  | 'COND'
+  | 'DOOR'
+  | 'WHEEL'
+  | 'F/CTL'
+  | 'STS';
 
 export type FailureId =
   | 'ENG_1_FIRE'
@@ -165,5 +177,6 @@ export interface SimState {
   swEisDmc: 'CAPT' | 'NORM' | 'F/O';
   swEcamNd: 'CAPT' | 'NORM' | 'F/O';
   activeFailures: FailureId[];
+  ecamCleared: boolean;
   mcdu: McduData;
 }

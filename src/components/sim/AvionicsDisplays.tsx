@@ -343,7 +343,7 @@ export const SvgUpperEcam: React.FC<{
           <div className="text-emerald-400">GEAR {sim.gearDown ? 'DN' : 'UP'}</div>
         </div>
         <div className="text-right leading-tight overflow-hidden">
-          {getEcamActions(sim).length > 0 ? (
+          {!sim.ecamCleared && getEcamActions(sim).length > 0 ? (
             getEcamActions(sim)
               .slice(0, 3)
               .map((act, idx) => (
@@ -472,7 +472,31 @@ export const SvgLowerEcam: React.FC<{
           </g>
         )}
 
-        {!['ELEC', 'HYD', 'F/CTL'].includes(sim.ecamPage) && (
+        {sim.ecamPage === 'STS' && (
+          <g fontSize="7.5">
+            <text x="100" y="14" fill="#e2e8f0" textAnchor="middle" fontWeight="bold">
+              STATUS
+            </text>
+            {sim.activeFailures.length === 0 ? (
+              <text x="100" y="52" fill="#34d399" textAnchor="middle" fontWeight="bold">
+                NORMAL
+              </text>
+            ) : (
+              <>
+                <text x="14" y="34" fill="#fbbf24" fontWeight="bold">
+                  INOP SYS:
+                </text>
+                {sim.activeFailures.map((f, i) => (
+                  <text key={f} x="14" y={48 + i * 13} fill="#fbbf24">
+                    • {f.replace(/_/g, ' ')}
+                  </text>
+                ))}
+              </>
+            )}
+          </g>
+        )}
+
+        {!['ELEC', 'HYD', 'F/CTL', 'STS'].includes(sim.ecamPage) && (
           <g fontSize="8">
             <text x="14" y="24" fill="#34d399" fontWeight="bold">SYSTEM: {sim.ecamPage} NORMAL</text>
             <text x="14" y="42" fill="#e2e8f0">APU N: <tspan fill="#34d399">{sim.apuN}%</tspan></text>

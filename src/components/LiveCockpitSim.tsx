@@ -179,6 +179,7 @@ const COLD_DARK: SimState = {
   swEisDmc: 'NORM',
   swEcamNd: 'NORM',
   activeFailures: [],
+  ecamCleared: false,
   mcdu: DEFAULT_MCDU,
 };
 
@@ -259,6 +260,7 @@ export const LiveCockpitSim: React.FC<LiveCockpitSimProps> = ({
   const [sim, setSim] = useState<SimState>(TURNAROUND);
   const [openMenu, setOpenMenu] = useState<'view' | 'state' | 'sys' | 'training' | null>(null);
   const [soundOn, setSoundOn] = useState(true);
+  const [nightMode, setNightMode] = useState(false);
   const [toasts, setToasts] = useState<{ id: number; text: string; tone: 'sky' | 'emerald' | 'amber' | 'rose' }[]>([]);
 
   const pushToast = useCallback((text: string, tone: 'sky' | 'emerald' | 'amber' | 'rose' = 'sky') => {
@@ -658,6 +660,17 @@ export const LiveCockpitSim: React.FC<LiveCockpitSimProps> = ({
                     {lbl}
                   </button>
                 ))}
+                <div className="border-t border-slate-800 my-1" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNightMode((n) => !n);
+                    setOpenMenu(null);
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+                >
+                  {nightMode ? '☀ Day Lighting' : '🌙 Night Storm Lighting'}
+                </button>
               </div>
             )}
           </div>
@@ -755,6 +768,7 @@ export const LiveCockpitSim: React.FC<LiveCockpitSimProps> = ({
               }
               setSim((s) => ({
                 ...s,
+                ecamCleared: false,
                 activeFailures: adding
                   ? [...s.activeFailures, id]
                   : s.activeFailures.filter((x) => x !== id),
@@ -820,7 +834,9 @@ export const LiveCockpitSim: React.FC<LiveCockpitSimProps> = ({
             transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
             transition: isAnimating ? 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
           }}
-          className="space-y-4 p-4 will-change-transform"
+          className={`space-y-4 p-4 will-change-transform transition-all duration-300 ${
+            nightMode ? 'brightness-75 contrast-125 sepia-[0.25]' : ''
+          }`}
         >
           <div ref={ovhdRef}>
             <OverheadPanels

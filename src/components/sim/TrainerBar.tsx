@@ -1,6 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronDown, ClipboardList, GraduationCap, Timer, X } from 'lucide-react';
-import { MEMORY_DRILLS, SOP_FLOWS } from './typeRatingLogic';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Award,
+  CheckCircle2,
+  ChevronDown,
+  ClipboardList,
+  GraduationCap,
+  Timer,
+  X,
+} from 'lucide-react';
+import { getEcamActions, MEMORY_DRILLS, SOP_FLOWS } from './typeRatingLogic';
 import type { FailureId, SimState } from './simTypes';
 
 interface TrainerBarProps {
@@ -37,6 +46,10 @@ export const TrainerBar: React.FC<TrainerBarProps> = ({
   const [flowId, setFlowId] = useState(SOP_FLOWS[0].id);
   const [soloExam, setSoloExam] = useState(false);
 
+  // Checkride Judging state for SOP Flows
+  const [outOfOrderIds, setOutOfOrderIds] = useState<Set<string>>(new Set());
+  const prevDoneRef = useRef<Set<string>>(new Set());
+
   const [drillId, setDrillId] = useState(MEMORY_DRILLS[0].id);
   const [drillElapsed, setDrillElapsed] = useState(0);
   const [drillRunning, setDrillRunning] = useState(false);
@@ -45,15 +58,44 @@ export const TrainerBar: React.FC<TrainerBarProps> = ({
   const activeDrill = MEMORY_DRILLS.find((d) => d.id === drillId) ?? MEMORY_DRILLS[0];
   const drillDone = activeDrill.steps.every((st) => st.check(sim));
 
+  // Reset judging when flow changes
+  useEffect(() => {
+    setOutOfOrderIds(new Set());
+    prevDoneRef.current = new Set(
+      activeFlow.steps.filter((st) => st.check(sim)).map((st) => st.id)
+    );
+  }, [flowId]);
+
+  // Real-time SOP sequence judge
+  useEffect(() => {
+    if (tab !== 'flows') return;
+    const firstPendingIdx = activeFlow.steps.findIndex((st) => !st.check(sim));
+    activeFlow.steps.forEach((st, idx) => {
+      const isDone = st.check(sim);
+      const wasDone = prevDoneRef.current.has(st.id);
+      if (isDone && !wasDone && firstPendingIdx !== -1 && idx > firstPendingIdx) {
+        setOutOfOrderIds((prev) => new Set(prev).add(st.id));
+      }
+      if (isDone) prevDoneRef.current.add(st.id);
+      else prevDoneRef.current.delete(st.id);
+    });
+  }, [sim, tab, activeFlow]);
+
   useEffect(() => {
     if (!drillRunning || drillDone) return;
     const t = setInterval(() => setDrillElapsed((e) => e + 0.1), 100);
     return () => clearInterval(t);
   }, [drillRunning, drillDone]);
 
+  const completedFlowSteps = activeFlow.steps.filter((st) => st.check(sim)).length;
+  const flowAllDone = completedFlowSteps === activeFlow.steps.length;
+  const flowScore = Math.max(0, 100 - outOfOrderIds.size * 15);
+
+  const ecamActions = getEcamActions(sim);
+  const ecamCyanRemaining = ecamActions.filter((a) => a.color === 'cyan').length;
+
   return (
     <>
-      {/* Single Fixed-Width Training Submenu Trigger */}
       <div className="relative">
         <button
           type="button"
@@ -82,7 +124,7 @@ export const TrainerBar: React.FC<TrainerBarProps> = ({
               className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-200 hover:bg-sky-500/20 cursor-pointer"
             >
               <ClipboardList className="w-3.5 h-3.5 text-sky-400" />
-              <span>SOP Flows (Guided / Solo)</span>
+              <span>SOP Flows &amp; Checkride</span>
             </button>
             <button
               type="button"
@@ -96,7 +138,9 @@ export const TrainerBar: React.FC<TrainerBarProps> = ({
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
                 <span>ECAM Failures</span>
               </span>
-              <span className="font-mono text-[10px] text-amber-300 tabular-nums">{sim.activeFailures.length}</span>
+              <span className="font-mono text-[10px] text-amber-300 tabular-nums">
+                {sim.activeFailures.length}
+              </span>
             </button>
             <button
               type="button"
@@ -113,24 +157,23 @@ export const TrainerBar: React.FC<TrainerBarProps> = ({
         )}
       </div>
 
-      {/* Floating Side/Bottom Trainer Card */}
       {tab && (
         <div
           data-hud
-          className="fixed bottom-16 right-4 z-40 w-[330px] max-w-[calc(100vw-2rem)] max-h-[65vh] flex flex-col rounded-2xl bg-slate-900/95 border border-slate-700 shadow-2xl backdrop-blur-md overflow-hidden"
+          className="animate-menu-in fixed bottom-16 right-4 z-40 w-[340px] max-w-[calc(100vw-2rem)] max-h-[68vh] flex flex-col rounded-2xl bg-slate-900/95 border border-slate-700 shadow-2xl backdrop-blur-md overflow-hidden"
         >
           <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-800">
             <span className="text-xs font-bold text-white uppercase tracking-wider">
               {tab === 'flows'
-                ? 'Type-Rating SOP Flows'
+                ? 'SOP Flow & Checkride Judge'
                 : tab === 'ecam'
-                  ? 'ECAM Failure Injector'
+                  ? 'ECAM Failure & Discipline'
                   : 'Timed Memory Items'}
             </span>
             <button
               type="button"
               onClick={() => setTab(null)}
-              className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+              className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -154,7 +197,7 @@ export const TrainerBar: React.FC<TrainerBarProps> = ({
                   <button
                     type="button"
                     onClick={() => setSoloExam((v) => !v)}
-                    className={`px-2 py-1.5 rounded-lg text-[10px] font-bold border ${
+                    className={`px-2 py-1.5 rounded-lg text-[10px] font-bold border cursor-pointer ${
                       soloExam
                         ? 'bg-amber-500/20 text-amber-300 border-amber-400'
                         : 'bg-slate-800 text-slate-300 border-slate-700'
@@ -164,15 +207,34 @@ export const TrainerBar: React.FC<TrainerBarProps> = ({
                   </button>
                 </div>
 
+                {/* Live Checkride Scorecard */}
+                <div className="flex items-center justify-between p-2 rounded-lg bg-slate-950/90 border border-slate-800 font-mono text-[11px]">
+                  <span className="text-slate-300">
+                    Progress:{' '}
+                    <strong className="text-sky-300 tabular-nums">
+                      {completedFlowSteps}/{activeFlow.steps.length}
+                    </strong>
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Award className="w-3.5 h-3.5 text-amber-400" />
+                    <strong className={flowScore >= 85 ? 'text-emerald-400' : 'text-amber-300'}>
+                      {flowScore}%
+                    </strong>
+                  </span>
+                </div>
+
                 <div className="space-y-1.5">
                   {activeFlow.steps.map((st, idx) => {
                     const done = st.check(sim);
+                    const badSeq = outOfOrderIds.has(st.id);
                     return (
                       <div
                         key={st.id}
                         className={`flex items-center justify-between gap-2 p-2 rounded-lg border ${
                           done
-                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                            ? badSeq
+                              ? 'bg-amber-500/15 border-amber-500/50 text-amber-200'
+                              : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
                             : 'bg-slate-800/70 border-slate-700/80 text-slate-200'
                         }`}
                       >
@@ -183,20 +245,58 @@ export const TrainerBar: React.FC<TrainerBarProps> = ({
                           {!soloExam && (
                             <div className="text-[10px] text-slate-400">{st.hint}</div>
                           )}
+                          {badSeq && (
+                            <div className="text-[10px] text-amber-300 font-semibold">
+                              Out of sequence (-15%)
+                            </div>
+                          )}
                         </div>
-                        {done && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
+                        {done && (
+                          <CheckCircle2
+                            className={`animate-check-draw w-4 h-4 shrink-0 ${
+                              badSeq ? 'text-amber-400' : 'text-emerald-400'
+                            }`}
+                          />
+                        )}
                       </div>
                     );
                   })}
                 </div>
+
+                {flowAllDone && (
+                  <div
+                    className={`p-2.5 rounded-xl border text-center font-bold ${
+                      flowScore >= 85
+                        ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                        : 'bg-amber-500/20 border-amber-400 text-amber-200'
+                    }`}
+                  >
+                    {flowScore >= 85
+                      ? `CHECKRIDE PASS (${flowScore}%)`
+                      : `NEEDS SEQUENCE REVIEW (${flowScore}%)`}
+                  </div>
+                )}
               </>
             )}
 
             {tab === 'ecam' && (
               <>
-                <p className="text-[11px] text-slate-400">
-                  Inject a failure, then execute the cyan ECAM action lines on the Upper ECAM (E/WD).
-                </p>
+                {sim.activeFailures.length > 0 && (
+                  <div className="p-2 rounded-lg bg-slate-950 border border-slate-800 font-mono text-[11px] space-y-1">
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Cyan Actions Left:</span>
+                      <span className={ecamCyanRemaining === 0 ? 'text-emerald-400' : 'text-sky-300'}>
+                        {ecamCyanRemaining}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">ECAM CLR Discipline:</span>
+                      <span className={sim.ecamCleared ? 'text-emerald-400' : 'text-amber-300'}>
+                        {sim.ecamCleared ? 'CLEARED ✓' : 'PRESS CLR ON PEDESTAL'}
+                      </span>
+                    </div>
+                  </div>
+                )}
                 <div className="grid grid-cols-1 gap-1.5">
                   {FAILURES.map((f) => {
                     const active = sim.activeFailures.includes(f.id);
@@ -205,7 +305,7 @@ export const TrainerBar: React.FC<TrainerBarProps> = ({
                         key={f.id}
                         type="button"
                         onClick={() => onInjectFailure(f.id)}
-                        className={`flex items-center justify-between px-3 py-2 rounded-lg font-mono text-xs font-bold border active:scale-95 ${
+                        className={`korry-squash flex items-center justify-between px-3 py-2 rounded-lg font-mono text-xs font-bold border cursor-pointer ${
                           active
                             ? f.severity === 'red'
                               ? 'bg-rose-600/30 text-rose-200 border-rose-400'
@@ -223,7 +323,7 @@ export const TrainerBar: React.FC<TrainerBarProps> = ({
                   <button
                     type="button"
                     onClick={onClearFailures}
-                    className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold border border-slate-600"
+                    className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold border border-slate-600 cursor-pointer"
                   >
                     Clear All Failures
                   </button>
@@ -249,24 +349,22 @@ export const TrainerBar: React.FC<TrainerBarProps> = ({
                       </option>
                     ))}
                   </select>
-                  <span className="font-mono text-sm font-bold text-amber-300">
+                  <span className="font-mono text-sm font-bold text-amber-300 tabular-nums">
                     {drillElapsed.toFixed(1)}s
                   </span>
                 </div>
 
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onResetForDrill('cruise');
-                      setDrillElapsed(0);
-                      setDrillRunning(true);
-                    }}
-                    className="flex-1 py-1.5 rounded-lg bg-violet-500/25 text-violet-200 border border-violet-400 font-bold"
-                  >
-                    {drillRunning ? 'Restart Drill' : 'Start Timed Drill'}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetForDrill('cruise');
+                    setDrillElapsed(0);
+                    setDrillRunning(true);
+                  }}
+                  className="korry-squash w-full py-1.5 rounded-lg bg-violet-500/25 text-violet-200 border border-violet-400 font-bold cursor-pointer"
+                >
+                  {drillRunning ? 'Restart Drill' : 'Start Timed Drill'}
+                </button>
 
                 <div className="space-y-1.5">
                   {activeDrill.steps.map((st, idx) => {
@@ -283,14 +381,18 @@ export const TrainerBar: React.FC<TrainerBarProps> = ({
                         <span>
                           {idx + 1}. {st.label}
                         </span>
-                        {done && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
+                        {done && (
+                          <CheckCircle2 className="animate-check-draw w-4 h-4 text-emerald-400 shrink-0" />
+                        )}
                       </div>
                     );
                   })}
                 </div>
                 {drillDone && drillRunning && (
                   <div className="p-2 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-200 font-bold text-center">
-                    Drill Complete in {drillElapsed.toFixed(1)}s!
+                    {drillElapsed <= 15
+                      ? `CHECKRIDE PASS in ${drillElapsed.toFixed(1)}s!`
+                      : `COMPLETE (${drillElapsed.toFixed(1)}s — aim < 15s)`}
                   </div>
                 )}
               </>

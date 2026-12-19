@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { cockpitAudio } from './sim/cockpitAudio';
 
 export interface McduData {
   fromTo: string;
@@ -19,7 +20,19 @@ interface McduSimulatorProps {
   onChange: (next: McduData) => void;
 }
 
-type McduPage = 'MCDU MENU' | 'INIT' | 'F-PLN' | 'PERF' | 'PROG' | 'RAD NAV';
+type McduPage =
+  | 'MCDU MENU'
+  | 'INIT'
+  | 'F-PLN'
+  | 'PERF'
+  | 'PROG'
+  | 'RAD NAV'
+  | 'DIR'
+  | 'DATA'
+  | 'FUEL PRED'
+  | 'SEC F-PLN'
+  | 'ATC COMM'
+  | 'AIRPORT';
 
 export const McduSimulator: React.FC<McduSimulatorProps> = ({ powered, data, onChange }) => {
   const [page, setPage] = useState<McduPage>('INIT');
@@ -28,16 +41,19 @@ export const McduSimulator: React.FC<McduSimulatorProps> = ({ powered, data, onC
 
   const appendChar = (ch: string) => {
     if (!powered) return;
+    cockpitAudio.playKorryClick();
     setScratchpad((s) => (s.length < 18 ? s + ch : s));
   };
 
   const handleClr = () => {
     if (!powered) return;
+    cockpitAudio.playKorryClick();
     setScratchpad((s) => (s.length > 0 ? s.slice(0, -1) : 'CLR'));
   };
 
   const assignField = (field: keyof McduData) => {
     if (!powered) return;
+    cockpitAudio.playKorryClick();
     if (scratchpad === 'CLR') {
       setScratchpad('');
       return;
@@ -50,7 +66,6 @@ export const McduSimulator: React.FC<McduSimulatorProps> = ({ powered, data, onC
     setScratchpad('');
   };
 
-  // 6 Left & 6 Right LSK rows
   const rows: {
     lLabel?: string;
     lVal?: string;
@@ -64,9 +79,9 @@ export const McduSimulator: React.FC<McduSimulatorProps> = ({ powered, data, onC
     if (page === 'MCDU MENU') {
       return [
         { lVal: '<FMGC (REQ)', lColor: 'text-emerald-400', lAction: () => setPage('INIT'), rLabel: 'SELECT', rVal: 'NAV B/UP>', rColor: 'text-white' },
-        { lVal: '<ATSU', lColor: 'text-white' },
-        { lVal: '<AIDS', lColor: 'text-white' },
-        { lVal: '<CFDS', lColor: 'text-white' },
+        { lVal: '<ATSU', lColor: 'text-white', lAction: () => setPage('ATC COMM') },
+        { lVal: '<AIDS', lColor: 'text-white', lAction: () => setPage('DATA') },
+        { lVal: '<CFDS', lColor: 'text-white', lAction: () => setPage('DATA') },
         { rVal: 'OPTIONS>', rColor: 'text-white' },
         { lLabel: 'FLT NBR IN USE', lVal: data.fltNbr, lColor: 'text-emerald-400', rVal: 'RETURN>', rAction: () => setPage('INIT') },
       ];
@@ -112,6 +127,67 @@ export const McduSimulator: React.FC<McduSimulatorProps> = ({ powered, data, onC
         { lVal: '<RETURN', lColor: 'text-white', lAction: () => setPage('INIT') },
       ];
     }
+    if (page === 'DIR') {
+      return [
+        { lLabel: 'DIR TO', lVal: '[     ]', lColor: 'text-amber-300', rLabel: 'DIRECT TO', rVal: 'KIXAT*', rColor: 'text-emerald-400', rAction: () => setPage('F-PLN') },
+        { lVal: ' KIXAT', lColor: 'text-emerald-400', rVal: '320° / 18NM', rColor: 'text-emerald-400' },
+        { lVal: ' TIMBA', lColor: 'text-emerald-400', rVal: '342° / 84NM', rColor: 'text-emerald-400' },
+        { lVal: ' BIG', lColor: 'text-emerald-400', rVal: '355° / 112NM', rColor: 'text-emerald-400' },
+        { lLabel: '', lVal: '' },
+        { lVal: '<F-PLN', lColor: 'text-white', lAction: () => setPage('F-PLN') },
+      ];
+    }
+    if (page === 'DATA') {
+      return [
+        { lVal: '<POSITION MONITOR', lColor: 'text-white' },
+        { lVal: '<IRS MONITOR', lColor: 'text-white' },
+        { lVal: '<GPS MONITOR', lColor: 'text-white' },
+        { lLabel: 'A/C TYPE', lVal: 'A320-251N', lColor: 'text-emerald-400', rLabel: 'ENG', rVal: 'LEAP-1A26', rColor: 'text-emerald-400' },
+        { lLabel: 'ACTIVE NAV DATA', lVal: 'AIRAC 2612', lColor: 'text-sky-300' },
+        { lVal: '<A/C STATUS', lColor: 'text-white' },
+      ];
+    }
+    if (page === 'FUEL PRED') {
+      return [
+        { lLabel: 'AT', lVal: data.fromTo.split('/')[1] || 'EGLL', lColor: 'text-emerald-400', rLabel: 'EFOB', rVal: '3.2', rColor: 'text-emerald-400' },
+        { lLabel: 'RTE RSV/%', lVal: '0.4/5.0', lColor: 'text-sky-300', rLabel: 'GW / CG', rVal: '62.4/28.5', rColor: 'text-emerald-400' },
+        { lLabel: 'ALTN', lVal: 'EGKK', lColor: 'text-sky-300', rLabel: 'FOB', rVal: '6.4', rColor: 'text-sky-300' },
+        { lLabel: 'FINAL/TIME', lVal: '1.1/0030', lColor: 'text-sky-300', rLabel: 'EXTRA', rVal: '1.7/0045', rColor: 'text-emerald-400' },
+        { lLabel: '', lVal: '' },
+        { lVal: '<PERF', lColor: 'text-white', lAction: () => setPage('PERF') },
+      ];
+    }
+    if (page === 'SEC F-PLN') {
+      return [
+        { lVal: '{COPY ACTIVE', lColor: 'text-sky-300', lAction: () => setPage('F-PLN') },
+        { lVal: '<SEC F-PLN', lColor: 'text-white' },
+        { lVal: '*ACTIVATE SEC', lColor: 'text-amber-300' },
+        { lVal: '<DELETE SEC', lColor: 'text-white' },
+        { lLabel: '', lVal: '' },
+        { lVal: '<RETURN', lColor: 'text-white', lAction: () => setPage('INIT') },
+      ];
+    }
+    if (page === 'ATC COMM') {
+      return [
+        { lLabel: 'ATC LOGON', lVal: 'CONNECTED: EGTT', lColor: 'text-emerald-400' },
+        { lVal: '<REQUEST', lColor: 'text-sky-300' },
+        { lVal: '<WHEN CAN WE', lColor: 'text-sky-300' },
+        { lVal: '<REPORT', lColor: 'text-sky-300' },
+        { lVal: '<MSG RECORD', lColor: 'text-white' },
+        { lVal: '<D-ATIS', lColor: 'text-white' },
+      ];
+    }
+    if (page === 'AIRPORT') {
+      const [dep, arr] = data.fromTo.split('/');
+      return [
+        { lLabel: 'DEP ARPT', lVal: dep || 'LFBO', lColor: 'text-emerald-400', rLabel: 'ELEV', rVal: '499 FT', rColor: 'text-emerald-400' },
+        { lLabel: 'DEST ARPT', lVal: arr || 'EGLL', lColor: 'text-emerald-400', rLabel: 'ELEV', rVal: '83 FT', rColor: 'text-emerald-400' },
+        { lLabel: 'ALTN ARPT', lVal: 'EGKK', lColor: 'text-sky-300', rLabel: 'DIST', rVal: '24 NM', rColor: 'text-emerald-400' },
+        { lLabel: 'NEAREST', lVal: 'LFBD / LFMT', lColor: 'text-emerald-400' },
+        { lLabel: '', lVal: '' },
+        { lVal: '<F-PLN', lColor: 'text-white', lAction: () => setPage('F-PLN') },
+      ];
+    }
     return [
       { lLabel: 'CRZ', lVal: `FL${data.crzFl}`, lColor: 'text-emerald-400', rLabel: 'OPT / REC MAX', rVal: 'FL372 / FL390', rColor: 'text-emerald-400' },
       { lLabel: 'GPS', lVal: 'GPS PRIMARY', lColor: 'text-emerald-400' },
@@ -122,19 +198,19 @@ export const McduSimulator: React.FC<McduSimulatorProps> = ({ powered, data, onC
     ];
   })();
 
-  const fnKeys: { lbl: string; target?: McduPage }[] = [
-    { lbl: 'DIR' },
+  const fnKeys: { lbl: string; target: McduPage }[] = [
+    { lbl: 'DIR', target: 'DIR' },
     { lbl: 'PROG', target: 'PROG' },
     { lbl: 'PERF', target: 'PERF' },
     { lbl: 'INIT', target: 'INIT' },
-    { lbl: 'DATA' },
+    { lbl: 'DATA', target: 'DATA' },
     { lbl: 'F-PLN', target: 'F-PLN' },
     { lbl: 'RAD\nNAV', target: 'RAD NAV' },
-    { lbl: 'FUEL\nPRED' },
-    { lbl: 'SEC\nF-PLN' },
-    { lbl: 'ATC\nCOMM' },
+    { lbl: 'FUEL\nPRED', target: 'FUEL PRED' },
+    { lbl: 'SEC\nF-PLN', target: 'SEC F-PLN' },
+    { lbl: 'ATC\nCOMM', target: 'ATC COMM' },
     { lbl: 'MCDU\nMENU', target: 'MCDU MENU' },
-    { lbl: 'AIR\nPORT' },
+    { lbl: 'AIR\nPORT', target: 'AIRPORT' },
   ];
 
   const alphaKeys = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ/ '.split('');
@@ -222,10 +298,13 @@ export const McduSimulator: React.FC<McduSimulatorProps> = ({ powered, data, onC
             <button
               key={fk.lbl}
               type="button"
-              onClick={() => fk.target && setPage(fk.target)}
-              className={`h-6 rounded-[2px] bg-[#141920] border ${
+              onClick={() => {
+                cockpitAudio.playKorryClick();
+                setPage(fk.target);
+              }}
+              className={`korry-squash h-6 rounded-[2px] bg-[#141920] border ${
                 fk.target === page ? 'border-sky-400 text-sky-300' : 'border-slate-600 text-slate-100'
-              } text-[6px] font-mono font-bold leading-tight whitespace-pre-line active:scale-95 cursor-pointer`}
+              } text-[6px] font-mono font-bold leading-tight whitespace-pre-line cursor-pointer`}
             >
               {fk.lbl}
             </button>
@@ -251,28 +330,26 @@ export const McduSimulator: React.FC<McduSimulatorProps> = ({ powered, data, onC
 
       {/* Bottom: Left Numpad + Right A-Z Alpha Grid */}
       <div className="grid grid-cols-12 gap-1 items-start">
-        {/* Numpad */}
         <div className="col-span-5 grid grid-cols-3 gap-0.5">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '+/-'].map((n) => (
             <button
               key={n}
               type="button"
               onClick={() => appendChar(n === '+/-' ? '-' : n)}
-              className="h-5 rounded-full bg-[#141920] border border-slate-600 text-[8px] font-mono font-bold text-slate-100 active:scale-95 cursor-pointer"
+              className="korry-squash h-5 rounded-full bg-[#141920] border border-slate-600 text-[8px] font-mono font-bold text-slate-100 cursor-pointer"
             >
               {n}
             </button>
           ))}
         </div>
 
-        {/* Alpha Keypad + CLR */}
         <div className="col-span-7 grid grid-cols-5 gap-0.5">
           {alphaKeys.map((k) => (
             <button
               key={k}
               type="button"
               onClick={() => appendChar(k)}
-              className="h-4 rounded-[2px] bg-[#141920] border border-slate-600 text-[7px] font-mono font-bold text-slate-100 active:scale-95 cursor-pointer"
+              className="korry-squash h-4 rounded-[2px] bg-[#141920] border border-slate-600 text-[7px] font-mono font-bold text-slate-100 cursor-pointer"
             >
               {k === ' ' ? 'SP' : k}
             </button>
@@ -280,7 +357,7 @@ export const McduSimulator: React.FC<McduSimulatorProps> = ({ powered, data, onC
           <button
             type="button"
             onClick={handleClr}
-            className="col-span-2 h-4 rounded-[2px] bg-[#141920] border border-amber-500/70 text-[7px] font-mono font-bold text-amber-300 active:scale-95 cursor-pointer"
+            className="korry-squash col-span-2 h-4 rounded-[2px] bg-[#141920] border border-amber-500/70 text-[7px] font-mono font-bold text-amber-300 cursor-pointer"
           >
             CLR
           </button>
