@@ -2,6 +2,7 @@ import React from 'react';
 import { GearLever } from '../CockpitLevers';
 import { RotaryKnob } from './AirbusControls';
 import { SvgNd, SvgPfd, SvgUpperEcam, type FlightDynamics } from './AvionicsDisplays';
+import { cockpitAudio } from './cockpitAudio';
 import type { NDMode, SimState } from './simTypes';
 
 interface Props {
@@ -31,12 +32,36 @@ export const MainAndGlareshield: React.FC<Props> = ({
           {/* Capt Warning + EFIS */}
           <div className="col-span-4 flex items-center gap-2 bg-[#1e2833] p-2 rounded border border-slate-600/60">
             <div className="flex flex-col gap-1">
-              <div className="px-1.5 py-1 rounded bg-rose-950/70 border border-rose-500/60 text-[7px] font-bold text-rose-300 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  cockpitAudio.playKorryClick();
+                  setSim((s) => ({ ...s, masterWarn: false }));
+                }}
+                className={`korry-squash px-1.5 py-1 rounded border text-[7px] font-bold text-center cursor-pointer ${
+                  sim.masterWarn
+                    ? 'animate-pulse bg-red-600 text-white border-red-300 shadow-[0_0_16px_rgba(239,68,68,0.95)]'
+                    : 'bg-rose-950/60 border-rose-500/50 text-rose-300/70'
+                }`}
+                title="Master Warning (Click to cancel)"
+              >
                 WARN
-              </div>
-              <div className="px-1.5 py-1 rounded bg-amber-950/70 border border-amber-500/60 text-[7px] font-bold text-amber-300 text-center">
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  cockpitAudio.playKorryClick();
+                  setSim((s) => ({ ...s, masterCaut: false }));
+                }}
+                className={`korry-squash px-1.5 py-1 rounded border text-[7px] font-bold text-center cursor-pointer ${
+                  sim.masterCaut
+                    ? 'animate-pulse bg-amber-500 text-slate-950 border-amber-200 shadow-[0_0_14px_rgba(245,158,11,0.9)]'
+                    : 'bg-amber-950/60 border-amber-500/50 text-amber-300/70'
+                }`}
+                title="Master Caution (Click to cancel)"
+              >
                 CAUT
-              </div>
+              </button>
             </div>
 
             <div className="flex flex-col items-center gap-1">
@@ -274,12 +299,36 @@ export const MainAndGlareshield: React.FC<Props> = ({
               ))}
             </div>
             <div className="flex flex-col gap-1">
-              <div className="px-1.5 py-1 rounded bg-rose-950/70 border border-rose-500/60 text-[7px] font-bold text-rose-300 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  cockpitAudio.playKorryClick();
+                  setSim((s) => ({ ...s, masterWarn: false }));
+                }}
+                className={`korry-squash px-1.5 py-1 rounded border text-[7px] font-bold text-center cursor-pointer ${
+                  sim.masterWarn
+                    ? 'animate-pulse bg-red-600 text-white border-red-300 shadow-[0_0_16px_rgba(239,68,68,0.95)]'
+                    : 'bg-rose-950/60 border-rose-500/50 text-rose-300/70'
+                }`}
+                title="Master Warning (Click to cancel)"
+              >
                 WARN
-              </div>
-              <div className="px-1.5 py-1 rounded bg-amber-950/70 border border-amber-500/60 text-[7px] font-bold text-amber-300 text-center">
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  cockpitAudio.playKorryClick();
+                  setSim((s) => ({ ...s, masterCaut: false }));
+                }}
+                className={`korry-squash px-1.5 py-1 rounded border text-[7px] font-bold text-center cursor-pointer ${
+                  sim.masterCaut
+                    ? 'animate-pulse bg-amber-500 text-slate-950 border-amber-200 shadow-[0_0_14px_rgba(245,158,11,0.9)]'
+                    : 'bg-amber-950/60 border-amber-500/50 text-amber-300/70'
+                }`}
+                title="Master Caution (Click to cancel)"
+              >
                 CAUT
-              </div>
+              </button>
             </div>
           </div>
         </div>

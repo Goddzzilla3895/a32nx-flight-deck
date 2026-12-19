@@ -89,6 +89,7 @@ export const OverheadPanels: React.FC<Props> = ({
                 <div className="grid grid-cols-3 gap-1">
                   <KorrySwitch
                     label="ADR 1"
+                    top={sim.activeFailures.includes('ADR_1_FAULT') && sim.adr1 ? 'FAULT' : undefined}
                     bottom={!sim.adr1 ? 'OFF' : undefined}
                     annTest={annTest}
                     active={sim.adr1}
@@ -194,8 +195,8 @@ export const OverheadPanels: React.FC<Props> = ({
                     type="button"
                     onClick={() => setSim((s) => ({ ...s, fireEng1: !s.fireEng1 }))}
                     className={`px-2 py-1 rounded border-2 font-mono text-[8px] font-bold cursor-pointer active:scale-95 ${
-                      sim.fireEng1 || annTest
-                        ? 'bg-rose-600 text-white border-rose-300 shadow-[0_0_10px_rgba(244,63,94,0.85)]'
+                      sim.fireEng1 || annTest || sim.activeFailures.includes('ENG_1_FIRE')
+                        ? `${sim.activeFailures.includes('ENG_1_FIRE') && !sim.fireEng1 ? 'animate-pulse ' : ''}bg-rose-600 text-white border-rose-300 shadow-[0_0_10px_rgba(244,63,94,0.85)]`
                         : 'bg-[#1a1f26] text-rose-300 border-rose-500/70'
                     }`}
                   >
@@ -236,10 +237,11 @@ export const OverheadPanels: React.FC<Props> = ({
             </PanelBox>
 
             <PanelBox title="HYD">
+              <div className="h-[2px] w-full bg-gradient-to-r from-emerald-400/50 via-sky-400/50 to-amber-400/50 mb-1 rounded-full" />
               <div className="flex justify-around py-0.5">
                 <KorrySwitch
                   label="ENG 1"
-                  top={!eng1Running && sim.hydEng1 && hasDcPower ? 'FAULT' : undefined}
+                  top={(!eng1Running || sim.activeFailures.includes('HYD_G_Y_LO_PR')) && sim.hydEng1 && hasDcPower ? 'FAULT' : undefined}
                   bottom={!sim.hydEng1 ? 'OFF' : undefined}
                   annTest={annTest}
                   active={sim.hydEng1}
@@ -261,7 +263,7 @@ export const OverheadPanels: React.FC<Props> = ({
                 />
                 <KorrySwitch
                   label="ENG 2"
-                  top={!eng2Running && sim.hydEng2 && hasDcPower ? 'FAULT' : undefined}
+                  top={(!eng2Running || sim.activeFailures.includes('HYD_G_Y_LO_PR')) && sim.hydEng2 && hasDcPower ? 'FAULT' : undefined}
                   bottom={!sim.hydEng2 ? 'OFF' : undefined}
                   annTest={annTest}
                   active={sim.hydEng2}
@@ -279,6 +281,11 @@ export const OverheadPanels: React.FC<Props> = ({
             </PanelBox>
 
             <PanelBox title="FUEL">
+              <div
+                className={`h-[2px] w-full mb-1 rounded-full transition-colors ${
+                  sim.fuelXFeed ? 'bg-emerald-400/70' : 'bg-slate-600/50'
+                }`}
+              />
               <div className="flex justify-around py-0.5">
                 <KorrySwitch
                   label="L TK 1"
@@ -343,6 +350,11 @@ export const OverheadPanels: React.FC<Props> = ({
             </PanelBox>
 
             <PanelBox title="ELEC">
+              <div
+                className={`h-[2px] w-full mb-1 rounded-full transition-colors ${
+                  sim.busTie && hasDcPower ? 'bg-emerald-400/70' : 'bg-amber-500/40'
+                }`}
+              />
               <div className="space-y-1 py-0.5">
                 <div className="flex justify-around">
                   <KorrySwitch
@@ -392,7 +404,7 @@ export const OverheadPanels: React.FC<Props> = ({
                   />
                   <KorrySwitch
                     label="GEN 1"
-                    top={!eng1Running && sim.gen1 && hasDcPower ? 'FAULT' : undefined}
+                    top={(!eng1Running || sim.activeFailures.includes('GEN_1_FAULT')) && sim.gen1 && hasDcPower ? 'FAULT' : undefined}
                     bottom={!sim.gen1 ? 'OFF' : undefined}
                     annTest={annTest}
                     active={sim.gen1}
@@ -440,6 +452,7 @@ export const OverheadPanels: React.FC<Props> = ({
                 <div className="flex justify-around items-center">
                   <KorrySwitch
                     label="PACK 1"
+                    top={sim.activeFailures.includes('PACK_1_2_FAULT') && sim.pack1 ? 'FAULT' : undefined}
                     bottom={!sim.pack1 ? 'OFF' : undefined}
                     annTest={annTest}
                     active={sim.pack1}
@@ -483,6 +496,7 @@ export const OverheadPanels: React.FC<Props> = ({
                   />
                   <KorrySwitch
                     label="PACK 2"
+                    top={sim.activeFailures.includes('PACK_1_2_FAULT') && sim.pack2 ? 'FAULT' : undefined}
                     bottom={!sim.pack2 ? 'OFF' : undefined}
                     annTest={annTest}
                     active={sim.pack2}

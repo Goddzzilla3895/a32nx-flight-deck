@@ -3,6 +3,8 @@ import {
   Activity,
   ChevronDown,
   Compass,
+  Gauge,
+  HelpCircle,
   Maximize2,
   Minimize2,
   Minus,
@@ -13,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { cockpitAudio } from './sim/cockpitAudio';
+import { LimitationsModal } from './sim/LimitationsModal';
 import type { McduData } from './McduSimulator';
 import type { ThrustDetent } from './CockpitLevers';
 import { MainAndGlareshield } from './sim/MainAndGlareshield';
@@ -324,6 +327,8 @@ export const LiveCockpitSim: React.FC<LiveCockpitSimProps> = ({
   const [openMenu, setOpenMenu] = useState<'view' | 'state' | 'sys' | 'training' | null>(null);
   const [soundOn, setSoundOn] = useState(true);
   const [nightMode, setNightMode] = useState(false);
+  const [limitsOpen, setLimitsOpen] = useState(false);
+  const [oralInfoOpen, setOralInfoOpen] = useState(false);
   const [toasts, setToasts] = useState<{ id: number; text: string; tone: 'sky' | 'emerald' | 'amber' | 'rose' }[]>([]);
 
   const pushToast = useCallback((text: string, tone: 'sky' | 'emerald' | 'amber' | 'rose' = 'sky') => {
@@ -582,6 +587,24 @@ export const LiveCockpitSim: React.FC<LiveCockpitSimProps> = ({
     []
   );
 
+  const focusSubRect = useCallback(
+    (bx: number, by: number, bw: number, bh: number) => {
+      const c = containerRef.current;
+      if (!c) return;
+      const cw = c.clientWidth;
+      const ch = c.clientHeight;
+      if (!cw || !ch) return;
+      const s = clampScale(Math.min((cw * 0.9) / bw, (ch * 0.85) / bh));
+      setIsAnimating(true);
+      setTransform({
+        scale: s,
+        x: cw / 2 - (bx + bw / 2) * s,
+        y: ch / 2 - (by + bh / 2) * s,
+      });
+    },
+    []
+  );
+
   // Default to Glareshield & Main Panel on mount so buttons are immediately readable on iPad & laptop
   useEffect(() => {
     const id = requestAnimationFrame(() => focusZone('main', false));
@@ -724,6 +747,31 @@ export const LiveCockpitSim: React.FC<LiveCockpitSimProps> = ({
                   </button>
                 ))}
                 <div className="border-t border-slate-800 my-1" />
+                <div className="px-3 py-1 text-[9px] font-bold uppercase text-slate-500">
+                  1-Tap Panel Bookmarks
+                </div>
+                {(
+                  [
+                    ['ADIRS', 180, 140, 260, 220],
+                    ['ELEC & FUEL', 380, 220, 440, 240],
+                    ['FCU (Autopilot)', 340, 620, 520, 140],
+                    ['PFD / ND / ECAM', 30, 740, 1140, 250],
+                    ['MCDU & Throttles', 220, 1020, 760, 420],
+                  ] as const
+                ).map(([lbl, x, y, w, h]) => (
+                  <button
+                    key={lbl}
+                    type="button"
+                    onClick={() => {
+                      focusSubRect(x, y, w, h);
+                      setOpenMenu(null);
+                    }}
+                    className="w-full text-left px-3 py-1.5 rounded-lg text-[11px] font-medium text-sky-300 hover:bg-sky-500/20 cursor-pointer"
+                  >
+                    {lbl}
+                  </button>
+                ))}
+                <div className="border-t border-slate-800 my-1" />
                 <button
                   type="button"
                   onClick={() => {
@@ -816,8 +864,9 @@ export const LiveCockpitSim: React.FC<LiveCockpitSimProps> = ({
             onCloseMenu={() => setOpenMenu(null)}
             onInjectFailure={(id: FailureId) => {
               const adding = !sim.activeFailures.includes(id);
+              const isWarn = id === 'ENG_1_FIRE' || id === 'CAB_PR_EXCESS_ALT';
               if (adding) {
-                if (id === 'ENG_1_FIRE' || id === 'CAB_PR_EXCESS_ALT') {
+                if (isWarn) {
                   cockpitAudio.playMasterWarning();
                   pushToast(`MASTER WARN: ${id.replace(/_/g, ' ')}`, 'rose');
                 } else {
@@ -828,13 +877,21 @@ export const LiveCockpitSim: React.FC<LiveCockpitSimProps> = ({
               setSim((s) => ({
                 ...s,
                 ecamCleared: false,
+                masterWarn: adding && isWarn ? true : s.masterWarn,
+                masterCaut: adding && !isWarn ? true : s.masterCaut,
                 activeFailures: adding
                   ? [...s.activeFailures, id]
                   : s.activeFailures.filter((x) => x !== id),
               }));
             }}
             onClearFailures={() => {
-              setSim((s) => ({ ...s, activeFailures: [] }));
+              setSim((s) => ({
+                ...s,
+                activeFailures: [],
+                ecamCleared: false,
+                masterWarn: false,
+                masterCaut: false,
+              }));
               pushToast('All ECAM failures cleared', 'emerald');
             }}
             onResetForDrill={(preset) => {
@@ -844,6 +901,29 @@ export const LiveCockpitSim: React.FC<LiveCockpitSimProps> = ({
               pushToast(`Drill ready (${sc.label})`, 'sky');
             }}
           />
+
+          <button
+            type="button"
+            onClick={() => setLimitsOpen(true)}
+            className="korry-squash h-8 px-2.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+            title="A320neo Limitations & Speeds"
+          >
+            <Gauge className="w-3.5 h-3.5 text-amber-400" />
+            <span className="hidden md:inline">Limits</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setOralInfoOpen((o) => !o)}
+            className={`korry-squash h-8 w-8 rounded-lg border inline-flex items-center justify-center cursor-pointer ${
+              oralInfoOpen
+                ? 'bg-sky-500/25 text-sky-200 border-sky-400'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+            }`}
+            title="Oral Exam Quick Notes"
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
+          </button>
 
           <button
             type="button"
@@ -991,6 +1071,30 @@ export const LiveCockpitSim: React.FC<LiveCockpitSimProps> = ({
           </button>
         </div>
       </div>
+      <LimitationsModal isOpen={limitsOpen} onClose={() => setLimitsOpen(false)} />
+
+      {oralInfoOpen && (
+        <div className="fixed top-14 right-4 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-slate-900/95 border border-sky-500/50 p-3.5 shadow-2xl backdrop-blur-md space-y-2 text-xs">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
+            <span className="font-bold text-sky-300 uppercase tracking-wider text-[11px]">
+              Oral Exam Quick Notes
+            </span>
+            <button
+              type="button"
+              onClick={() => setOralInfoOpen(false)}
+              className="text-slate-400 hover:text-white cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+          <ul className="space-y-1.5 text-slate-300 text-[11px] leading-snug">
+            <li><strong className="text-white">Lights-Out Philosophy:</strong> Extinguished = Normal/Auto; White = Manual OFF; Blue = Crew ON; Amber = FAULT.</li>
+            <li><strong className="text-white">Engine Start Interlocks:</strong> Requires Fuel Pumps, Bleed Air (APU/X-Bleed), &amp; ENG MODE at IGN/START.</li>
+            <li><strong className="text-white">Hydraulics:</strong> Green (ENG 1 or PTU), Blue (AC Elec), Yellow (ENG 2 or Y Elec).</li>
+            <li><strong className="text-white">Flight Laws:</strong> Normal Law → Alt Law (if ELAC 1+2 or FAC 1+2 lost) → Direct Law.</li>
+          </ul>
+        </div>
+      )}
     </div>
   );
 };
