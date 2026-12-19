@@ -69,6 +69,73 @@ export function getEcamActions(sim: SimState): EcamActionLine[] {
   return lines;
 }
 
+export interface EcamStepItem {
+  id: string;
+  label: string;
+  hint: string;
+  done: boolean;
+}
+
+export function getEcamStepList(sim: SimState): EcamStepItem[] {
+  const steps: EcamStepItem[] = [];
+
+  if (sim.activeFailures.includes('ENG_1_FIRE')) {
+    steps.push(
+      { id: 'f1-thr', label: 'THR LEVER 1 → IDLE', hint: 'Pedestal Thrust Quadrant', done: sim.thrust1 === 'IDLE' },
+      { id: 'f1-mstr', label: 'ENG MASTER 1 → OFF', hint: 'Pedestal Engine Panel', done: !sim.eng1Master },
+      { id: 'f1-pb', label: 'ENG 1 FIRE PB → PUSH', hint: 'Overhead FIRE Panel', done: sim.fireEng1 },
+      { id: 'f1-agnt', label: 'AGENT 1 → DISCH', hint: 'Overhead FIRE (AGNT 1)', done: sim.fireEng1Agent1 }
+    );
+  }
+
+  if (sim.activeFailures.includes('GEN_1_FAULT')) {
+    steps.push({ id: 'g1-off', label: 'GEN 1 → OFF', hint: 'Overhead ELEC Panel', done: !sim.gen1 });
+  }
+
+  if (sim.activeFailures.includes('HYD_G_Y_LO_PR')) {
+    steps.push(
+      { id: 'hy-rat', label: 'RAT MAN ON → PRESS', hint: 'Overhead EMER ELEC', done: sim.ratManOn },
+      { id: 'hy-ptu', label: 'PTU → OFF', hint: 'Overhead HYD Panel', done: !sim.hydPtu },
+      { id: 'hy-p1', label: 'ENG 1 HYD PUMP → OFF', hint: 'Overhead HYD Panel', done: !sim.hydEng1 },
+      { id: 'hy-p2', label: 'ENG 2 HYD PUMP → OFF', hint: 'Overhead HYD Panel', done: !sim.hydEng2 }
+    );
+  }
+
+  if (sim.activeFailures.includes('PACK_1_2_FAULT')) {
+    steps.push(
+      { id: 'pk-1', label: 'PACK 1 → OFF', hint: 'Overhead AIR COND', done: !sim.pack1 },
+      { id: 'pk-2', label: 'PACK 2 → OFF', hint: 'Overhead AIR COND', done: !sim.pack2 }
+    );
+  }
+
+  if (sim.activeFailures.includes('CAB_PR_EXCESS_ALT')) {
+    steps.push(
+      { id: 'cp-oxy', label: 'CREW OXY MASKS → ON', hint: 'Overhead OXYGEN', done: !sim.crewSupply },
+      { id: 'cp-alt', label: 'FCU ALT → 10,000 FT', hint: 'Glareshield FCU', done: sim.altVal <= 10000 },
+      { id: 'cp-sb', label: 'SPEEDBRAKE → FULL', hint: 'Pedestal SPD BRK', done: sim.speedbrake === 'FULL' }
+    );
+  }
+
+  if (sim.activeFailures.includes('ADR_1_FAULT')) {
+    steps.push(
+      { id: 'ad-off', label: 'ADR 1 → OFF', hint: 'Overhead ADIRS', done: !sim.adr1 },
+      { id: 'ad-sw', label: 'AIR DATA → F/O', hint: 'Pedestal SWITCHING', done: sim.swAirData === 'F/O' }
+    );
+  }
+
+  if (steps.length > 0) {
+    const allActionsDone = steps.every((s) => s.done);
+    steps.push({
+      id: 'ecam-clr',
+      label: 'ECAM CLR → PRESS',
+      hint: 'Pedestal ECAM Control',
+      done: allActionsDone && sim.ecamCleared,
+    });
+  }
+
+  return steps;
+}
+
 export const SOP_FLOWS: TrainingFlow[] = [
   {
     id: 'prelim',

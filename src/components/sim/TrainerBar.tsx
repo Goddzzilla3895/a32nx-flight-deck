@@ -9,7 +9,7 @@ import {
   Timer,
   X,
 } from 'lucide-react';
-import { getEcamActions, MEMORY_DRILLS, SOP_FLOWS } from './typeRatingLogic';
+import { getEcamStepList, MEMORY_DRILLS, SOP_FLOWS } from './typeRatingLogic';
 import type { FailureId, SimState } from './simTypes';
 
 interface TrainerBarProps {
@@ -91,8 +91,9 @@ export const TrainerBar: React.FC<TrainerBarProps> = ({
   const flowAllDone = completedFlowSteps === activeFlow.steps.length;
   const flowScore = Math.max(0, 100 - outOfOrderIds.size * 15);
 
-  const ecamActions = getEcamActions(sim);
-  const ecamCyanRemaining = ecamActions.filter((a) => a.color === 'cyan').length;
+  const ecamSteps = getEcamStepList(sim);
+  const currentEcamIdx = ecamSteps.findIndex((s) => !s.done);
+  const ecamAllDone = ecamSteps.length > 0 && currentEcamIdx === -1;
 
   return (
     <>
@@ -281,20 +282,58 @@ export const TrainerBar: React.FC<TrainerBarProps> = ({
 
             {tab === 'ecam' && (
               <>
-                {sim.activeFailures.length > 0 && (
-                  <div className="p-2 rounded-lg bg-slate-950 border border-slate-800 font-mono text-[11px] space-y-1">
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">Cyan Actions Left:</span>
-                      <span className={ecamCyanRemaining === 0 ? 'text-emerald-400' : 'text-sky-300'}>
-                        {ecamCyanRemaining}
+                {ecamSteps.length > 0 && (
+                  <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between font-mono text-[10px]">
+                      <span className="text-slate-400 uppercase font-bold">
+                        Sequential ECAM Checklist
+                      </span>
+                      <span className={ecamAllDone ? 'text-emerald-400 font-bold' : 'text-sky-300 font-bold'}>
+                        {ecamSteps.filter((s) => s.done).length}/{ecamSteps.length}
                       </span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">ECAM CLR Discipline:</span>
-                      <span className={sim.ecamCleared ? 'text-emerald-400' : 'text-amber-300'}>
-                        {sim.ecamCleared ? 'CLEARED ✓' : 'PRESS CLR ON PEDESTAL'}
-                      </span>
+
+                    <div className="space-y-1">
+                      {ecamSteps.map((st, idx) => {
+                        const isCurrent = idx === currentEcamIdx;
+                        const isUpcoming = currentEcamIdx !== -1 && idx > currentEcamIdx && !st.done;
+                        return (
+                          <div
+                            key={st.id}
+                            className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-[11px] transition-all ${
+                              st.done
+                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300/80'
+                                : isCurrent
+                                  ? 'bg-sky-500/20 border-sky-400 text-white shadow-[0_0_12px_rgba(56,189,248,0.25)]'
+                                  : isUpcoming
+                                    ? 'bg-slate-900/50 border-slate-800 text-slate-500'
+                                    : 'bg-slate-900 border-slate-800 text-slate-300'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="font-mono font-bold flex items-center gap-1.5">
+                                {isCurrent && <span className="text-sky-400 animate-pulse">▸</span>}
+                                <span className={st.done ? 'line-through' : ''}>
+                                  {idx + 1}. {st.label}
+                                </span>
+                              </div>
+                              {isCurrent && (
+                                <div className="text-[10px] text-sky-300 pl-3">{st.hint}</div>
+                              )}
+                            </div>
+                            {st.done && (
+                              <CheckCircle2 className="animate-check-draw w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
+
+                    {ecamAllDone && (
+                      <div className="p-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-200 font-bold text-center text-[11px]">
+                        ECAM PROCEDURE COMPLETE ✓
+                      </div>
+                    )}
                   </div>
                 )}
                 <div className="grid grid-cols-1 gap-1.5">
