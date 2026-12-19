@@ -32,6 +32,7 @@ export function App() {
   }, []);
 
   const [mode, setMode] = useState<'explorer' | 'sim'>('explorer');
+  const [simFullscreen, setSimFullscreen] = useState(false);
   const [selectedPanelId, setSelectedPanelId] = useState<string | null>(null);
   const [focusedControlId, setFocusedControlId] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<string | null>(null);
@@ -149,8 +150,9 @@ export function App() {
 
   return (
     <div className="flex flex-col h-full w-full overflow-hidden bg-[#0b111a] text-slate-100">
-      {/* Top Bar */}
-      <header className="shrink-0 z-30 border-b border-slate-800/90 bg-slate-900/95 backdrop-blur-md">
+      {/* Top Bar (hidden when SIM is in Fullscreen mode) */}
+      {!(mode === 'sim' && simFullscreen) && (
+        <header className="shrink-0 z-30 border-b border-slate-800/90 bg-slate-900/95 backdrop-blur-md">
         <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5">
           {/* Brand */}
           <div className="flex items-center gap-2.5 min-w-0">
@@ -283,7 +285,8 @@ export function App() {
           })}
           </div>
         )}
-      </header>
+        </header>
+      )}
 
       {/* Quiz Banner */}
       {quizTargetPanel && (
@@ -324,7 +327,12 @@ export function App() {
       {/* Main Workspace */}
       <main className="flex-1 flex min-h-0 relative overflow-hidden">
         {mode === 'sim' ? (
-          <LiveCockpitSim />
+          <div className={simFullscreen ? 'fixed inset-0 z-50 bg-[#06090f]' : 'w-full h-full'}>
+            <LiveCockpitSim
+              isFullscreen={simFullscreen}
+              onToggleFullscreen={() => setSimFullscreen((prev) => !prev)}
+            />
+          </div>
         ) : (
           <>
             <div className="flex-1 min-w-0 h-full relative">

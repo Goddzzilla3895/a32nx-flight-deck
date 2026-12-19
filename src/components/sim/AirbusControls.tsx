@@ -1,4 +1,5 @@
 import React from 'react';
+import { cockpitAudio } from './cockpitAudio';
 
 export const KorrySwitch: React.FC<{
   label: string;
@@ -46,10 +47,13 @@ export const KorrySwitch: React.FC<{
       </span>
       <button
         type="button"
-        onClick={onClick}
-        className={`w-8 h-8 rounded-[3px] bg-[#0e1318] border-2 ${
+        onClick={() => {
+          cockpitAudio.playKorryClick();
+          onClick();
+        }}
+        className={`korry-squash w-8 h-8 rounded-[3px] bg-[#0e1318] border-2 ${
           active ? 'border-slate-500' : 'border-slate-700'
-        } shadow-[inset_0_2px_4px_rgba(0,0,0,0.95)] flex flex-col items-center justify-center p-0.5 active:scale-95 transition cursor-pointer`}
+        } shadow-[inset_0_2px_4px_rgba(0,0,0,0.95)] flex flex-col items-center justify-center p-0.5 transition cursor-pointer`}
       >
         {effectiveTop && (
           <span className={`text-[6.5px] font-mono font-extrabold leading-none ${cTop}`}>
@@ -81,10 +85,13 @@ export const RotaryKnob: React.FC<{
       <span className="text-[7px] font-bold text-slate-200 uppercase leading-none">{label}</span>
       <button
         type="button"
-        onClick={() => onChange(options[(idx + 1) % options.length])}
-        className={`${
+        onClick={() => {
+          cockpitAudio.playRotaryDetent();
+          onChange(options[(idx + 1) % options.length]);
+        }}
+        className={`korry-squash ${
           size === 'sm' ? 'w-7 h-7' : 'w-9 h-9'
-        } rounded-full bg-gradient-to-b from-slate-200 to-slate-400 border-2 border-slate-700 shadow-lg flex items-center justify-center relative active:scale-95 cursor-pointer`}
+        } rounded-full bg-gradient-to-b from-slate-200 to-slate-400 border-2 border-slate-700 shadow-lg flex items-center justify-center relative cursor-pointer`}
         title={`${label}: ${value} (Tap to rotate)`}
       >
         <div
@@ -111,8 +118,11 @@ export const AirbusToggle: React.FC<{
       <span className="text-[7px] font-bold text-slate-200 uppercase leading-none">{label}</span>
       <button
         type="button"
-        onClick={() => onChange(options[(idx + 1) % options.length])}
-        className="w-7 h-8 rounded bg-[#141b23] border border-slate-600 flex flex-col items-center justify-between py-0.5 active:scale-95 cursor-pointer"
+        onClick={() => {
+          cockpitAudio.playKorryClick();
+          onChange(options[(idx + 1) % options.length]);
+        }}
+        className="korry-squash w-7 h-8 rounded bg-[#141b23] border border-slate-600 flex flex-col items-center justify-between py-0.5 cursor-pointer"
       >
         <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-b from-slate-200 to-slate-400 border border-slate-600 shadow" />
         <span className="text-[6.5px] font-mono font-bold text-sky-300 leading-none">{value}</span>

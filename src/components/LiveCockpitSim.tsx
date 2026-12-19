@@ -1,5 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Compass, Minus, Plus, RotateCcw, Zap } from 'lucide-react';
+import {
+  Activity,
+  ChevronDown,
+  Compass,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react';
+import { cockpitAudio } from './sim/cockpitAudio';
 import type { McduData } from './McduSimulator';
 import type { ThrustDetent } from './CockpitLevers';
 import { MainAndGlareshield } from './sim/MainAndGlareshield';
@@ -8,6 +21,11 @@ import { PedestalAndSidesticks } from './sim/PedestalAndSidesticks';
 import { TrainerBar } from './sim/TrainerBar';
 import type { FlightDynamics } from './sim/AvionicsDisplays';
 import type { FailureId, SimState } from './sim/simTypes';
+
+interface LiveCockpitSimProps {
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
+}
 
 const DEFAULT_MCDU: McduData = {
   fromTo: 'LFBO/EGLL',
@@ -234,8 +252,22 @@ const CRUISE_STATE: SimState = {
   ecamPage: 'F/CTL',
 };
 
-export const LiveCockpitSim: React.FC = () => {
+export const LiveCockpitSim: React.FC<LiveCockpitSimProps> = ({
+  isFullscreen = false,
+  onToggleFullscreen,
+}) => {
   const [sim, setSim] = useState<SimState>(TURNAROUND);
+  const [openMenu, setOpenMenu] = useState<'view' | 'state' | 'sys' | 'training' | null>(null);
+  const [soundOn, setSoundOn] = useState(true);
+  const [toasts, setToasts] = useState<{ id: number; text: string; tone: 'sky' | 'emerald' | 'amber' | 'rose' }[]>([]);
+
+  const pushToast = useCallback((text: string, tone: 'sky' | 'emerald' | 'amber' | 'rose' = 'sky') => {
+    const id = Date.now() + Math.random();
+    setToasts((prev) => [...prev.slice(-2), { id, text, tone }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3200);
+  }, []);
   const [dyn, setDyn] = useState<FlightDynamics>({
     ias: 0,
     alt: 500,
@@ -508,6 +540,9 @@ export const LiveCockpitSim: React.FC = () => {
   // Capture-phase / bubble-phase pointer handlers that NEVER block button taps or 2-finger iPad pinch
   const handlePointerDown = (e: React.PointerEvent) => {
     const target = e.target as HTMLElement;
+    if (!target.closest('[data-menu-root]')) {
+      setOpenMenu(null);
+    }
     if (target.closest('[data-hud], [data-lever-drag]')) return;
 
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -584,77 +619,182 @@ export const LiveCockpitSim: React.FC = () => {
 
   return (
     <div className="flex flex-col h-full w-full overflow-hidden bg-[#06090f]">
-      {/* Sim Top Control Strip */}
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-900/95 border-b border-slate-800 z-30">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <Compass className="w-4 h-4 text-sky-400 shrink-0" />
-          {(
-            [
-              ['all', 'Full Cockpit'],
-              ['ovhd', 'Overhead'],
-              ['main', 'Glareshield & Main'],
-              ['pedestal', 'Pedestal & Sidesticks'],
-            ] as const
-          ).map(([id, lbl]) => (
+      {/* Stationary Single-Row Submenu Bar (fixed h-11, never wraps or jumps) */}
+      <div
+        data-menu-root
+        className="h-11 shrink-0 flex items-center justify-between gap-2 px-3 bg-slate-900/95 border-b border-slate-800 z-30 select-none"
+      >
+        <div className="flex items-center gap-1.5">
+          {/* View Submenu */}
+          <div className="relative">
             <button
-              key={id}
               type="button"
-              onClick={() => focusZone(id, true)}
-              className="shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-sky-500/25 text-slate-200 hover:text-sky-200 border border-slate-700 active:scale-95"
+              onClick={() => setOpenMenu((m) => (m === 'view' ? null : 'view'))}
+              className="korry-squash h-8 px-2.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
-              {lbl}
+              <Compass className="w-3.5 h-3.5 text-sky-400" />
+              <span>View</span>
+              <ChevronDown className="w-3 h-3 text-slate-400" />
             </button>
-          ))}
+            {openMenu === 'view' && (
+              <div className="animate-menu-in origin-top-left absolute left-0 top-10 w-48 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl p-1 z-50 space-y-0.5">
+                {(
+                  [
+                    ['all', 'Full Cockpit'],
+                    ['ovhd', 'Overhead Panel'],
+                    ['main', 'Glareshield & Main'],
+                    ['pedestal', 'Pedestal & Sidesticks'],
+                  ] as const
+                ).map(([id, lbl]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      focusZone(id, true);
+                      setOpenMenu(null);
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-slate-200 hover:bg-sky-500/20 hover:text-sky-200 cursor-pointer"
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Aircraft State Submenu */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOpenMenu((m) => (m === 'state' ? null : 'state'))}
+              className="h-8 px-2.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <Zap className="w-3.5 h-3.5 text-emerald-400" />
+              <span>State</span>
+              <ChevronDown className="w-3 h-3 text-slate-400" />
+            </button>
+            {openMenu === 'state' && (
+              <div className="animate-menu-in origin-top-left absolute left-0 top-10 w-44 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl p-1 z-50 space-y-0.5">
+                {[
+                  ['Cold & Dark', COLD_DARK],
+                  ['Turnaround (EXT)', TURNAROUND],
+                  ['Ready for T/O', READY_TAKEOFF],
+                  ['Cruise FL360', CRUISE_STATE],
+                ].map(([lbl, st]) => (
+                  <button
+                    key={lbl as string}
+                    type="button"
+                    onClick={() => {
+                      cockpitAudio.playKorryClick();
+                      setSim(st as SimState);
+                      pushToast(`Loaded State: ${lbl}`, 'emerald');
+                      setOpenMenu(null);
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-slate-200 hover:bg-emerald-500/20 hover:text-emerald-200 cursor-pointer"
+                  >
+                    {lbl as string}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Systems Health Submenu (fixed width, zero layout shift) */}
+          <div className="relative hidden sm:block">
+            <button
+              type="button"
+              onClick={() => setOpenMenu((m) => (m === 'sys' ? null : 'sys'))}
+              className="h-8 w-24 justify-center rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <Activity className={`w-3.5 h-3.5 ${hasAcPower ? 'text-emerald-400' : 'text-amber-400'}`} />
+              <span>Systems</span>
+              <ChevronDown className="w-3 h-3 text-slate-400" />
+            </button>
+            {openMenu === 'sys' && (
+              <div className="animate-menu-in origin-top-left absolute left-0 top-10 w-56 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl p-3 z-50 font-mono text-[11px] space-y-1.5">
+                <div className="flex justify-between">
+                  <span className="text-slate-400">DC BUS:</span>
+                  <span className={hasDcPower ? 'text-emerald-400' : 'text-rose-400'}>{hasDcPower ? '28V OK' : 'OFF'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">AC BUS:</span>
+                  <span className={hasAcPower ? 'text-emerald-400' : 'text-amber-400'}>{hasAcPower ? '115V OK' : 'OFF'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">BLEED:</span>
+                  <span className={hasBleed1 || hasBleed2 ? 'text-sky-300' : 'text-amber-400'}>
+                    {hasBleed1 || hasBleed2 ? 'AVAIL' : 'NONE'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">HYD G/B/Y:</span>
+                  <span className="text-emerald-400">{hydGreenPsi}/{hydBluePsi}/{hydYellowPsi}</span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Live System Status Strip */}
-        <div className="hidden lg:flex items-center gap-3 text-[11px] font-mono text-slate-300">
-          <span className={hasDcPower ? 'text-emerald-400' : 'text-rose-400'}>
-            DC:{hasDcPower ? 'ON' : 'OFF'}
-          </span>
-          <span className={hasAcPower ? 'text-emerald-400' : 'text-amber-400'}>
-            AC:{hasAcPower ? 'ON' : 'OFF'}
-          </span>
-          <span className={hasBleed1 || hasBleed2 ? 'text-sky-300' : 'text-amber-400'}>
-            BLD:{hasBleed1 || hasBleed2 ? 'AVAIL' : 'NONE'}
-          </span>
-          <span className={hydGreenPsi ? 'text-emerald-400' : 'text-amber-400'}>
-            HYD G:{hydGreenPsi} B:{hydBluePsi} Y:{hydYellowPsi}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        {/* Right: Training Submenu, Sound & Fullscreen Toggle */}
+        <div className="flex items-center gap-1.5">
           <TrainerBar
             sim={sim}
-            onInjectFailure={(id: FailureId) =>
+            isMenuOpen={openMenu === 'training'}
+            onToggleMenu={() => setOpenMenu((m) => (m === 'training' ? null : 'training'))}
+            onCloseMenu={() => setOpenMenu(null)}
+            onInjectFailure={(id: FailureId) => {
+              const adding = !sim.activeFailures.includes(id);
+              if (adding) {
+                if (id === 'ENG_1_FIRE' || id === 'CAB_PR_EXCESS_ALT') {
+                  cockpitAudio.playMasterWarning();
+                  pushToast(`MASTER WARN: ${id.replace(/_/g, ' ')}`, 'rose');
+                } else {
+                  cockpitAudio.playSingleChime();
+                  pushToast(`ECAM CAUTION: ${id.replace(/_/g, ' ')}`, 'amber');
+                }
+              }
               setSim((s) => ({
                 ...s,
-                activeFailures: s.activeFailures.includes(id)
-                  ? s.activeFailures.filter((x) => x !== id)
-                  : [...s.activeFailures, id],
-              }))
-            }
-            onClearFailures={() => setSim((s) => ({ ...s, activeFailures: [] }))}
-            onResetForDrill={(preset) =>
-              setSim(preset === 'cruise' ? CRUISE_STATE : COLD_DARK)
-            }
+                activeFailures: adding
+                  ? [...s.activeFailures, id]
+                  : s.activeFailures.filter((x) => x !== id),
+              }));
+            }}
+            onClearFailures={() => {
+              setSim((s) => ({ ...s, activeFailures: [] }));
+              pushToast('All ECAM failures cleared', 'emerald');
+            }}
+            onResetForDrill={(preset) => {
+              setSim(preset === 'cruise' ? CRUISE_STATE : COLD_DARK);
+              pushToast(`Drill ready (${preset === 'cruise' ? 'Cruise' : 'Cold & Dark'})`, 'sky');
+            }}
           />
-          <Zap className="w-3.5 h-3.5 text-emerald-400 shrink-0 ml-1" />
-          {[
-            ['Cold & Dark', COLD_DARK],
-            ['Turnaround', TURNAROUND],
-            ['Ready T/O', READY_TAKEOFF],
-            ['Cruise FL360', CRUISE_STATE],
-          ].map(([lbl, st]) => (
+
+          <button
+            type="button"
+            onClick={() => {
+              const next = !soundOn;
+              setSoundOn(next);
+              cockpitAudio.enabled = next;
+              if (next) cockpitAudio.playKorryClick();
+            }}
+            className="korry-squash h-8 w-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 inline-flex items-center justify-center cursor-pointer"
+            title={soundOn ? 'Mute Cockpit Audio' : 'Enable Cockpit Audio'}
+          >
+            {soundOn ? <Volume2 className="w-3.5 h-3.5 text-emerald-400" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
+          </button>
+
+          {onToggleFullscreen && (
             <button
-              key={lbl as string}
               type="button"
-              onClick={() => setSim(st as SimState)}
-              className="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 active:scale-95"
+              onClick={onToggleFullscreen}
+              className="korry-squash h-8 px-2.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Cockpit'}
             >
-              {lbl as string}
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5 text-sky-400" /> : <Maximize2 className="w-3.5 h-3.5 text-sky-400" />}
+              <span className="hidden md:inline">{isFullscreen ? 'Exit Full' : 'Fullscreen'}</span>
             </button>
-          ))}
+          )}
         </div>
       </div>
 
@@ -714,6 +854,26 @@ export const LiveCockpitSim: React.FC = () => {
               eng2Running={eng2Running}
             />
           </div>
+        </div>
+
+        {/* Toast Stack (High-Craft Feedback) */}
+        <div className="pointer-events-none fixed bottom-16 left-4 z-40 flex flex-col gap-1.5 max-w-[280px]">
+          {toasts.map((t) => (
+            <div
+              key={t.id}
+              className={`animate-toast-in px-3 py-2 rounded-xl border backdrop-blur-md shadow-xl font-mono text-[11px] font-semibold ${
+                t.tone === 'rose'
+                  ? 'bg-rose-950/90 border-rose-500/60 text-rose-200'
+                  : t.tone === 'amber'
+                    ? 'bg-amber-950/90 border-amber-500/60 text-amber-200'
+                    : t.tone === 'emerald'
+                      ? 'bg-emerald-950/90 border-emerald-500/60 text-emerald-200'
+                      : 'bg-slate-900/95 border-sky-500/50 text-sky-200'
+              }`}
+            >
+              {t.text}
+            </div>
+          ))}
         </div>
 
         {/* Floating Zoom HUD (44px+ iPad touch targets) */}

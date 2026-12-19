@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { cockpitAudio } from './sim/cockpitAudio';
 
 export type ThrustDetent = 'REV' | 'IDLE' | 'CL' | 'FLX' | 'TOGA';
 export type FlapPos = '0' | '1' | '2' | '3' | 'FULL';
@@ -15,7 +16,7 @@ function pickNearest<T>(items: T[], ratio: number): T {
 }
 
 // Single draggable vertical lever track
-function useVerticalDrag<T>(items: T[], onSelect: (val: T) => void) {
+function useVerticalDrag<T>(items: T[], current: T, onSelect: (val: T) => void) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -24,7 +25,11 @@ function useVerticalDrag<T>(items: T[], onSelect: (val: T) => void) {
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const ratio = (clientY - rect.top) / rect.height;
-    onSelect(pickNearest(items, ratio));
+    const next = pickNearest(items, ratio);
+    if (next !== current) {
+      cockpitAudio.playLeverClunk();
+    }
+    onSelect(next);
   };
 
   const handlers = {
@@ -73,8 +78,8 @@ export const ThrustQuadrant: React.FC<{
     if (syncLevers) onChangeThrust1(d);
   };
 
-  const drag1 = useVerticalDrag(THRUST_DETENTS, set1);
-  const drag2 = useVerticalDrag(THRUST_DETENTS, set2);
+  const drag1 = useVerticalDrag(THRUST_DETENTS, thrust1, set1);
+  const drag2 = useVerticalDrag(THRUST_DETENTS, thrust2, set2);
 
   // Pitch trim wheel drag
   const trimStartRef = useRef<{ y: number; startTrim: number } | null>(null);
@@ -201,10 +206,14 @@ export const ThrustQuadrant: React.FC<{
                   ))}
                 </div>
 
-                {/* Realistic Airbus Thrust Lever Handle */}
+                {/* Realistic Airbus Thrust Lever Handle (Drag Lift!) */}
                 <div
                   style={{ top: `calc(12px + ${(lv.pct / 100)} * (100% - 24px))` }}
-                  className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 w-14 h-9 rounded-md bg-gradient-to-b from-slate-600 via-slate-700 to-slate-800 border-2 border-slate-400/80 shadow-[0_6px_14px_rgba(0,0,0,0.85)] flex items-center justify-center pointer-events-none transition-[top] duration-75"
+                  className={`absolute left-1/2 -translate-x-1/2 -translate-y-1/2 w-14 h-9 rounded-md bg-gradient-to-b from-slate-600 via-slate-700 to-slate-800 border-2 border-slate-400/80 flex items-center justify-center pointer-events-none transition-all duration-75 ${
+                    lv.drag.dragging
+                      ? 'scale-110 shadow-[0_14px_24px_rgba(0,0,0,0.95)] border-sky-300'
+                      : 'shadow-[0_6px_14px_rgba(0,0,0,0.85)]'
+                  }`}
                 >
                   <span className="font-mono text-xs font-extrabold text-white drop-shadow">
                     {lv.label}
@@ -232,8 +241,8 @@ export const FlapsAndSpeedbrakeLevers: React.FC<{
   onChangeFlaps: (f: FlapPos) => void;
   onChangeSpeedbrake: (sb: SpeedbrakePos) => void;
 }> = ({ flaps, speedbrake, onChangeFlaps, onChangeSpeedbrake }) => {
-  const dragSb = useVerticalDrag(SPDBRK_DETENTS, onChangeSpeedbrake);
-  const dragFlaps = useVerticalDrag(FLAP_DETENTS, onChangeFlaps);
+  const dragSb = useVerticalDrag(SPDBRK_DETENTS, speedbrake, onChangeSpeedbrake);
+  const dragFlaps = useVerticalDrag(FLAP_DETENTS, flaps, onChangeFlaps);
 
   const sbPct = (SPDBRK_DETENTS.indexOf(speedbrake) / (SPDBRK_DETENTS.length - 1)) * 100;
   const flpPct = (FLAP_DETENTS.indexOf(flaps) / (FLAP_DETENTS.length - 1)) * 100;
